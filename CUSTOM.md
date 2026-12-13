@@ -125,15 +125,24 @@ Compose 一旦收到 `-f`，就不再自动加载 `docker-compose.override.yml`�
 - 管理后台：`http://192.168.111.122:3000/admin/`
 
 初始化必须通过“基础对话模型”的连接测试，因此需要先有一个可从 VM2 访问的
-OpenAI 兼容端点。本部署的约定是接 VM1 的 LiteLLM，不在 VM2 重复跑模型：
+OpenAI 兼容端点。本部署的约定是接 VM1 的 LiteLLM，不在 VM2 重复跑模型。
 
-```
-Base URL: http://192.168.111.121:4000/v1
-API Key : LiteLLM 的虚拟密钥
-模型    : 由 LiteLLM 路由到本地 Ollama
-```
+| 项 | 值 |
+|---|---|
+| 供应商 | 「自定义数据接口」（`custom-openai-compatible`） |
+| Base URL | `http://192.168.111.121:4000/v1` |
+| 对话模型 | `qwen3-8b` |
+| 向量模型 | `bge-m3`（1024 维） |
+| 虚拟密钥 | alias `movo-platform`，只允许上面两个模型；密钥存在 VM2 `/root/movo-litellm.key`（600），**不进 git** |
 
-> 前提：VM1 的 LiteLLM 要监听内网地址（不能只绑 127.0.0.1），并开启虚拟密钥。
+**已用 MOVO 自己的 `/api/setup/model/test` 接口预检通过：**
+
+- chat：`{"success":true,"message":"Connection established."}`，24.3 秒
+- embedding：`{"success":true,"message":"Embedding connection succeeded (1024 dimensions)."}`，2.7 秒
+
+> 24 秒偏慢，是因为 `qwen3-8b` 默认开启思考模式，会先输出一段推理再回答。
+> 实测在 LiteLLM 请求里带 `reasoning_effort: "none"` 可关闭思考（同一问题 0.75 秒返回）。
+> 如果希望 MOVO/WeKnora 的对话更快，应在 LiteLLM 层为该模型设默认关闭，而不是改各客户端。
 
 ## 验收清单
 
