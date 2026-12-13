@@ -4,7 +4,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DATA="${MOVO_DATA_ROOT:-/data/movo}"
+DATA="${MOVO_DATA_ROOT:-$(sed -n 's/^MOVO_DATA_ROOT=//p' "$ROOT/.env" 2>/dev/null | head -1)}"
+DATA="${DATA:-/data/movo}"
 STAMP="$(date +%Y%m%dT%H%M%S)"
 DEST="${1:-$DATA/backup/$STAMP}"
 

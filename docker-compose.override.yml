@@ -32,10 +32,6 @@ services:
   weaviate:
     logging: *default-logging
     mem_limit: 1536m
-    environment:
-      # Prometheus 指标，仅容器网络内可达，端口不发布
-      PROMETHEUS_MONITORING_ENABLED: "true"
-      PROMETHEUS_MONITORING_PORT: "2112"
 
   dsh-runtime-host:
     logging: *default-logging
@@ -86,23 +82,52 @@ services:
 # 容器与服务定义都不用改，卷名仍然是 movo_*，官方备份脚本按卷名操作依然有效。
 volumes:
   deployment-secrets:
-    driver_opts: { type: none, o: bind, device: /data/movo/volumes/deployment-secrets }
+    driver_opts:
+      type: none
+      o: bind
+      device: ${MOVO_DATA_ROOT:-/data/movo}/volumes/deployment-secrets
   mongo-data:
-    driver_opts: { type: none, o: bind, device: /data/movo/volumes/mongo-data }
+    driver_opts:
+      type: none
+      o: bind
+      device: ${MOVO_DATA_ROOT:-/data/movo}/volumes/mongo-data
   redis-data:
-    driver_opts: { type: none, o: bind, device: /data/movo/volumes/redis-data }
+    driver_opts:
+      type: none
+      o: bind
+      device: ${MOVO_DATA_ROOT:-/data/movo}/volumes/redis-data
   weaviate-data:
-    driver_opts: { type: none, o: bind, device: /data/movo/volumes/weaviate-data }
+    driver_opts:
+      type: none
+      o: bind
+      device: ${MOVO_DATA_ROOT:-/data/movo}/volumes/weaviate-data
   dsh-runtime-data:
-    driver_opts: { type: none, o: bind, device: /data/movo/volumes/dsh-runtime-data }
+    driver_opts:
+      type: none
+      o: bind
+      device: ${MOVO_DATA_ROOT:-/data/movo}/volumes/dsh-runtime-data
   sandbox-workspaces:
-    driver_opts: { type: none, o: bind, device: /data/movo/volumes/sandbox-workspaces }
+    driver_opts:
+      type: none
+      o: bind
+      device: ${MOVO_DATA_ROOT:-/data/movo}/volumes/sandbox-workspaces
   offline-packages:
-    driver_opts: { type: none, o: bind, device: /data/movo/volumes/offline-packages }
+    driver_opts:
+      type: none
+      o: bind
+      device: ${MOVO_DATA_ROOT:-/data/movo}/volumes/offline-packages
   askai-storage:
-    driver_opts: { type: none, o: bind, device: /data/movo/volumes/askai-storage }
+    driver_opts:
+      type: none
+      o: bind
+      device: ${MOVO_DATA_ROOT:-/data/movo}/volumes/askai-storage
   knowledge-storage:
-    driver_opts: { type: none, o: bind, device: /data/movo/volumes/knowledge-storage }
+    driver_opts:
+      type: none
+      o: bind
+      device: ${MOVO_DATA_ROOT:-/data/movo}/volumes/knowledge-storage
   admin-static:
-    driver_opts: { type: none, o: bind, device: /data/movo/volumes/admin-static }
-
+    driver_opts:
+      type: none
+      o: bind
+      device: ${MOVO_DATA_ROOT:-/data/movo}/volumes/admin-static

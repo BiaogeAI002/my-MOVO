@@ -16,15 +16,14 @@ for a in "$@"; do
 done
 
 ROOT="${MOVO_TARGET_ROOT:-/opt/movo}"
-DATA="${MOVO_DATA_ROOT:-/data/movo}"
 PORT="${MOVO_PORT:-3000}"
 
 die() { echo "错误: $*" >&2; exit 1; }
 
 [[ -n "$BUNDLE" && -f "$BUNDLE" ]] || die "用法: $0 <bundle.tar.gz> [--yes] [--force]"
-[[ $EUID -eq 0 ]] || die "需要 root"
 command -v docker >/dev/null || die "未安装 Docker"
 docker compose version >/dev/null 2>&1 || die "未安装 Docker Compose v2"
+docker info >/dev/null 2>&1 || die "当前用户无法访问 Docker（检查 docker 组或 DOCKER_HOST）"
 
 echo "== 1/8 校验迁移包"
 ( cd "$(dirname "$BUNDLE")" && sha256sum -c "$(basename "$BUNDLE").sha256" ) || die "校验失败，包可能损坏"
@@ -37,6 +36,9 @@ echo "== 2/8 解包"
 tar -xzf "$BUNDLE" -C "$TMP"
 [[ -f "$TMP/docker-compose.yml" ]] || die "包内缺少仓库文件"
 [[ -f "$TMP/.env" ]] || die "包内缺少 .env"
+DATA="${MOVO_DATA_ROOT:-$(sed -n 's/^MOVO_DATA_ROOT=//p' "$TMP/.env" | head -1)}"
+DATA="${DATA:-/data/movo}"
+mkdir -p "$DATA"
 
 echo "== 3/8 目标机预检"
 if docker compose -p movo ps -q 2>/dev/null | grep -q .; then
@@ -84,7 +86,7 @@ for src in "$TMP"/volumes/*; do
   cp -a "$src/." "$DATA/volumes/$name/"
   echo "   $name $(du -sh "$DATA/volumes/$name" | cut -f1)"
 done
-chown 999:999 "$DATA/volumes/mongo-data" "$DATA/volumes/redis-data" 2>/dev/null || true
+if [[ $EUID -eq 0 ]]; then chown 999:999 "$DATA/volumes/mongo-data" "$DATA/volumes/redis-data" 2>/dev/null || true; fi
 
 echo "== 6/8 检查镜像"
 cd "$ROOT"

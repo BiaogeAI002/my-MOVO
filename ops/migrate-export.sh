@@ -4,13 +4,15 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DATA="${MOVO_DATA_ROOT:-/data/movo}"
+DATA="${MOVO_DATA_ROOT:-$(sed -n 's/^MOVO_DATA_ROOT=//p' "$ROOT/.env" 2>/dev/null | head -1)}"
+DATA="${DATA:-/data/movo}"
 DEST="${1:-$DATA/export}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 NAME="movo-migration-$STAMP"
 OUT="$DEST/$NAME.tar.gz"
 
-[[ $EUID -eq 0 ]] || { echo "需要 root" >&2; exit 1; }
+docker info >/dev/null 2>&1 || { echo "无法访问 Docker" >&2; exit 1; }
+[[ -w "$DATA" ]] || { echo "当前用户对 $DATA 无写权限" >&2; exit 1; }
 [[ -f "$ROOT/.env" ]] || { echo "缺少 $ROOT/.env" >&2; exit 1; }
 mkdir -p "$DEST"
 

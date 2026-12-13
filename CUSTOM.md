@@ -169,3 +169,10 @@ OpenAI 兼容端点。本部署的约定是接 VM1 的 LiteLLM，不在 VM2 重�
 - 指标端口只在 `movo_backend` 内可达，不发布到宿主机
 - 采集组件位于 `/opt/mon-agent`（独立 compose 项目 `mon-agent`），只发布 exporter 端口
 - VM1 的 Prometheus 抓取：`192.168.111.122` 的 9100 / 8080 / 9121 / 9216 / 8088
+
+## 无 root 部署
+
+- 数据根目录由 `.env` 的 `MOVO_DATA_ROOT` 控制（默认 `/data/movo`），10 个卷的 `device` 都引用它
+- 无 root 环境改成用户可写目录即可，例如 `MOVO_DATA_ROOT=/home/movo/data`
+- `ops/` 下的脚本不再强制 root；只要当前用户能访问 Docker 且对数据目录可写
+- 完整方案（docker 组 / rootless / k8s）见 `docs/VM2-MOVO-无root迁移说明.md`

@@ -106,6 +106,7 @@
 | `/data/movo/export` | 迁移包 | root |
 
 > 卷名仍是 `movo_*`（官方命名），但物理落盘在 `/data`，通过 compose `driver_opts` 的 bind 实现。
+> 数据根目录由 `.env` 的 `MOVO_DATA_ROOT` 控制（默认 `/data/movo`）；无 root 环境改这一行即可。
 
 ---
 
