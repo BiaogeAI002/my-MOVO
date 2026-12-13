@@ -8,7 +8,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 echo "===== 1. 宿主监听（应只有 $BIND_IP:3000 / :3100）"
-ss -lntp | awk 'NR==1 || /:(3000|3100)\b/'
+ss -lntp | grep -E ':(3000|3100)' || echo '(没有监听!)'
 
 echo
 echo "===== 2. 容器状态"
@@ -25,7 +25,7 @@ echo "(以上无输出即正确)"
 
 echo
 echo "===== 3b. 宿主机实际监听"
-ss -lntp | awk 'NR==1 || /:(3000|3100)\b/'
+ss -lntp | grep -E ':(3000|3100)' || echo '(没有监听!)'
 
 echo
 echo "===== 4. 网络隔离"
