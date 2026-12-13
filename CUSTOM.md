@@ -96,6 +96,8 @@ Compose 一旦收到 `-f`，就不再自动加载 `docker-compose.override.yml`�
 
 ## 迁移到生产
 
+> 完整步骤、换 IP 检查表、镜像搬运方式见 `docs/VM2-MOVO-迁移说明.md`。
+
 1. 新机装 Docker Engine + Compose v2，挂载同结构的数据盘到 `/data`；
 2. 把本仓库放到 `/opt/movo`（含 `.env`，不要提交 `.env`）；
 3. `rsync -a /data/movo/ /data/movo/` 到新机；
@@ -160,9 +162,3 @@ OpenAI 兼容端点。本部署的约定是接 VM1 的 LiteLLM，不在 VM2 重�
 - [ ] `curl -s http://192.168.111.122:3000/admin-api/api/setup/status` → 200
 - [ ] 全部容器 healthy / running
 - [ ] `deployment-secrets/runtime.env` 已导出备份
-
-## 监控接入（2026-12-13）
-- `weaviate` 增加 `PROMETHEUS_MONITORING_ENABLED=true`、`PROMETHEUS_MONITORING_PORT=2112`（官方默认关闭）
-- 指标端口只在 `movo_backend` 内可达，不发布到宿主机
-- 采集端位于 `/opt/mon-agent`（独立 compose 项目 `mon-agent`），只发布 exporter 端口
-- VM1 的 Prometheus 抓取：`192.168.111.122` 的 9100 / 8080 / 9121 / 9216 / 8088
