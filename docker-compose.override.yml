@@ -1,0 +1,103 @@
+# MOVO 部署覆盖文件
+# 官方 docker-compose.yml 保持一字不改；本文件只承载"这台机器 / 这次部署"的差异。
+# 每一条都能在 CUSTOM.md 找到原因。改动前先读 CUSTOM.md。
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
+services:
+  # ---------- 唯一对外入口：只绑内网 IP ----------
+  gateway:
+    # !override 让 Compose 用这里的端口列表替换官方定义，而不是追加
+    ports: !override
+      - "${MOVO_BIND_IP:-192.168.111.122}:${MOVO_PORT:-3000}:80"
+      - "${MOVO_BIND_IP:-192.168.111.122}:${MOVO_PLUGIN_UI_PORT:-3100}:81"
+    logging: *default-logging
+    mem_limit: 256m
+
+  # ---------- 数据与服务 ----------
+  mongo:
+    # 官方默认缓存取宿主机内存的 50%，在 16 GiB 机器上会撑爆下面的 mem_limit
+    command: ["--wiredTigerCacheSizeGB", "0.5"]
+    logging: *default-logging
+    mem_limit: 1536m
+
+  redis:
+    logging: *default-logging
+    mem_limit: 768m
+
+  weaviate:
+    logging: *default-logging
+    mem_limit: 1536m
+
+  dsh-runtime-host:
+    logging: *default-logging
+    mem_limit: 2g
+
+  chat-api:
+    logging: *default-logging
+    mem_limit: 2g
+    environment:
+      # 官方按 MOVO_PORT 拼成 http://localhost:3000；本机从内网 IP 访问
+      ALLOWED_ORIGINS: ${PUBLIC_BASE_URL:-http://192.168.111.122:3000}
+
+  admin-api:
+    logging: *default-logging
+    mem_limit: 512m
+
+  # 文档解析是内存大户：宁可单任务失败，也不能拖垮整机
+  document-api:
+    logging: *default-logging
+    mem_limit: 1g
+
+  document-worker:
+    logging: *default-logging
+    mem_limit: 4g
+
+  user-web:
+    logging: *default-logging
+    mem_limit: 256m
+
+  admin-web:
+    logging: *default-logging
+    mem_limit: 256m
+
+  sandbox-manager:
+    logging: *default-logging
+    mem_limit: 512m
+
+  sandbox-egress:
+    logging: *default-logging
+    mem_limit: 256m
+
+  deployment-observer:
+    logging: *default-logging
+    mem_limit: 256m
+
+# ---------- 持久化：全部落到 /data，便于整目录迁移 ----------
+# 用 driver_opts 把官方 named volume 指向 /data 下的目录。
+# 容器与服务定义都不用改，卷名仍然是 movo_*，官方备份脚本按卷名操作依然有效。
+volumes:
+  deployment-secrets:
+    driver_opts: { type: none, o: bind, device: /data/movo/volumes/deployment-secrets }
+  mongo-data:
+    driver_opts: { type: none, o: bind, device: /data/movo/volumes/mongo-data }
+  redis-data:
+    driver_opts: { type: none, o: bind, device: /data/movo/volumes/redis-data }
+  weaviate-data:
+    driver_opts: { type: none, o: bind, device: /data/movo/volumes/weaviate-data }
+  dsh-runtime-data:
+    driver_opts: { type: none, o: bind, device: /data/movo/volumes/dsh-runtime-data }
+  sandbox-workspaces:
+    driver_opts: { type: none, o: bind, device: /data/movo/volumes/sandbox-workspaces }
+  offline-packages:
+    driver_opts: { type: none, o: bind, device: /data/movo/volumes/offline-packages }
+  askai-storage:
+    driver_opts: { type: none, o: bind, device: /data/movo/volumes/askai-storage }
+  knowledge-storage:
+    driver_opts: { type: none, o: bind, device: /data/movo/volumes/knowledge-storage }
+  admin-static:
+    driver_opts: { type: none, o: bind, device: /data/movo/volumes/admin-static }

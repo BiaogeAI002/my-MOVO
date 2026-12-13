@@ -1,0 +1,115 @@
+# MOVO 部署定制记录（CUSTOM）
+
+本文件记录**故意**与官方不同的地方。判断标准只有一条：三个月后遇到升级冲突时，
+能不能一眼分清“这是我改的”还是“误碰的”。
+
+原则：
+- 官方 `docker-compose.yml` **一字不改**；
+- 差异只进 `docker-compose.override.yml` 和 `.env`；
+- `main` 只用于跟随 upstream，所有部署提交在 `custom/main`。
+
+## 基线
+
+| 项 | 值 |
+|---|---|
+| 官方仓库 | `https://github.com/himovo/movo` |
+| 部署版本 | **v0.2.10**（2026-12-04 发布） |
+| 分支 | `custom/main`，基于 tag `v0.2.10` |
+| 主机 | VM2 `movo` · 192.168.111.122 · Ubuntu 24.04.4 · 8 vCPU / 16 GiB |
+| 数据盘 | `/dev/sdb` 500 GiB XFS → `/data`（UUID `d71061c5-0f16-47a5-b103-59d4d1fcb99c`） |
+| Compose 项目名 | `movo`（官方 `name:`；沙箱管理器依赖这个值拼容器名） |
+
+## 与官方默认的差异
+
+| # | 差异 | 官方默认 | 本部署 | 原因 |
+|---|---|---|---|---|
+| 1 | 版本 | `latest` | `v0.2.10` | 生产必须可回滚；`latest` 升级不可控 |
+| 2 | 数据位置 | named volume（在 `/var/lib/docker`） | bind 到 `/data/movo/volumes/*` | 迁移 = rsync 一个目录，不碰 Docker 存储 |
+| 3 | 端口绑定 | `0.0.0.0:3000` / `0.0.0.0:3100` | `192.168.111.122:3000` / `:3100` | 以后加公网网卡不会裸奔 |
+| 4 | 内存上限 | 无 | worker 4G、runtime 2G、chat 2G、mongo 1.5G、weaviate 1.5G、其余 ≤1G | 16 GiB 上跑 12+ 容器，防单点拖垮整机 |
+| 5 | Mongo 缓存 | 宿主内存 50% | `--wiredTigerCacheSizeGB 0.5` | 否则会撑爆 1.5G 的 mem_limit |
+| 6 | 日志 | 无上限 | json-file 50m × 3 | 防系统盘被日志吃满 |
+| 7 | 沙箱并发 | 2 / 8 排队 / 10 常驻 | 1 / 4 / 6 | 16 GiB 内存 + 文档解析同时跑 |
+| 8 | 依赖源 | 官方源 | 阿里云 pip / npmmirror / 阿里云 apt | 沙箱内 Skill 装依赖的国内加速 |
+| 9 | `ALLOWED_ORIGINS` | `http://localhost:3000` | `PUBLIC_BASE_URL` | 员工从内网 IP 访问 |
+
+## 关键操作约定：不要用 `./movo` 做生命周期操作
+
+`deploy/cli/images.sh:30` 的 `movo_compose()` **显式**使用 `-f docker-compose.yml`。
+Compose 一旦收到 `-f`，就不再自动加载 `docker-compose.override.yml`。后果：
+
+- `./movo up` / `restart` / `backup` / `restore` 会用**官方原始配置**重建容器；
+- 端口会回到 `0.0.0.0`，内存上限和日志轮转全部丢失。
+
+因此本机约定：
+
+| 操作 | 命令 |
+|---|---|
+| 启停 / 重建 | `docker compose -p movo up -d` / `stop` / `restart` |
+| 看状态 | `docker compose -p movo ps`（或 `./movo status`，只读安全） |
+| 看日志 | `docker compose -p movo logs -f <service>` |
+| 升级 | 见下文“升级” |
+| 备份 | `ops/backup.sh`（不走 `./movo backup`） |
+
+`./movo status`、`./movo logs` 只读，可以放心用。
+
+## 密钥（第一次启动前生成，之后不可重建）
+
+`bootstrap` 容器会在 `deployment-secrets` 卷里生成 `runtime.env`：
+
+- `MODEL_CONFIG_SECRET` —— **加密后台保存的模型 API Key**
+- `ASKAI_ADMIN_JWT_SECRET`、`ADMIN_BACKEND_SERVICE_TOKEN`
+- `DSH_RUNTIME_HOST_TOKEN`、`MOVO_SANDBOX_MANAGER_TOKEN`
+- `DOCUMENT_PROCESSING_*` 服务间令牌
+
+**`MODEL_CONFIG_SECRET` 丢失 = 后台所有模型凭证解不开，只能重新录入。**
+首启后立刻导出到 `/data/movo/backup/secrets/`（权限 600），并异地保存。
+
+## 暴露面
+
+| 组件 | 宿主端口 |
+|---|---|
+| gateway（用户端 / 管理端 / 初始化） | `192.168.111.122:3000` |
+| gateway 插件页 | `192.168.111.122:3100` |
+| mongo / redis / weaviate / chat-api / admin-api / document-api / document-worker / dsh-runtime / sandbox | **无** |
+
+`backend` 网络为 `internal: true`，容器不能借它出网；只有 `public` 网络可出网。
+
+## 已知风险
+
+1. **`sandbox-manager` 与 `deployment-observer` 挂载 `/var/run/docker.sock`。**
+   这是官方设计（沙箱需要起容器执行 Skill），但等价于“能控制宿主机 Docker”。
+   生产上应把沙箱拆到独立主机（compose 已支持 `MOVO_SANDBOX_MANAGER_URL` 外指），
+   并限制谁有发布 Skill 的权限。
+2. **`sandbox-egress` 是沙箱容器的出网代理。** 它自身在 `public` 网络，按官方策略放行。
+3. **镜像在系统盘。** 镜像是可重建的缓存；升级后执行 `docker image prune -f` 清理悬空镜像。
+
+## 升级流程
+
+1. `ops/backup.sh`，确认备份 SHA256 通过；
+2. `git fetch upstream --tags`，确认目标 tag 存在；
+3. 在 `custom/main` 上 `git merge <新tag>`，解决 override 冲突；
+4. 改 `.env` 的 `MOVO_VERSION`；
+5. `docker compose -p movo pull && docker compose -p movo up -d`；
+6. 按“验收”一节逐项取证；
+7. 在 `CUSTOM.md` 记录版本与变更，提交。
+
+## 迁移到生产
+
+1. 新机装 Docker Engine + Compose v2，挂载同结构的数据盘到 `/data`；
+2. 把本仓库放到 `/opt/movo`（含 `.env`，不要提交 `.env`）；
+3. `rsync -a /data/movo/ /data/movo/` 到新机；
+4. `docker compose -p movo up -d`；
+5. 用 `ops/verify.sh` 逐项验证。
+
+因为卷名、路径、项目名都固定，迁移不需要改任何 compose 内容。
+
+## 验收清单
+
+- [ ] `ss -lntp` 只有 3000 / 3100，且绑 192.168.111.122
+- [ ] `docker network inspect movo_backend` → `internal: true`
+- [ ] 其余容器 `docker port` 为空
+- [ ] `docker volume inspect movo_mongo-data` → `device=/data/movo/volumes/mongo-data`
+- [ ] `curl -s http://192.168.111.122:3000/admin-api/api/setup/status` → 200
+- [ ] 全部容器 healthy / running
+- [ ] `deployment-secrets/runtime.env` 已导出备份
