@@ -32,6 +32,10 @@ services:
   weaviate:
     logging: *default-logging
     mem_limit: 1536m
+    environment:
+      # Prometheus 指标，仅容器网络内可达，端口不发布
+      PROMETHEUS_MONITORING_ENABLED: "true"
+      PROMETHEUS_MONITORING_PORT: "2112"
 
   dsh-runtime-host:
     logging: *default-logging
@@ -101,3 +105,4 @@ volumes:
     driver_opts: { type: none, o: bind, device: /data/movo/volumes/knowledge-storage }
   admin-static:
     driver_opts: { type: none, o: bind, device: /data/movo/volumes/admin-static }
+
