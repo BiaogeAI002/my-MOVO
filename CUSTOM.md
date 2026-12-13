@@ -162,3 +162,10 @@ OpenAI 兼容端点。本部署的约定是接 VM1 的 LiteLLM，不在 VM2 重�
 - [ ] `curl -s http://192.168.111.122:3000/admin-api/api/setup/status` → 200
 - [ ] 全部容器 healthy / running
 - [ ] `deployment-secrets/runtime.env` 已导出备份
+
+## 监控接入（2026-12-13）
+
+- `weaviate` 开启 `PROMETHEUS_MONITORING_ENABLED=true`、`PROMETHEUS_MONITORING_PORT=2112`（官方默认关闭）
+- 指标端口只在 `movo_backend` 内可达，不发布到宿主机
+- 采集组件位于 `/opt/mon-agent`（独立 compose 项目 `mon-agent`），只发布 exporter 端口
+- VM1 的 Prometheus 抓取：`192.168.111.122` 的 9100 / 8080 / 9121 / 9216 / 8088
