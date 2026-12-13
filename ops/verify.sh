@@ -17,10 +17,15 @@ docker compose -p movo ps --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}'
 echo
 echo "===== 3. 未发布的端口（应为空）"
 for s in mongo redis weaviate chat-api admin-api document-api document-worker dsh-runtime-host sandbox-manager; do
-  p="$(docker compose -p movo port "$s" 2>/dev/null || true)"
+  # docker port 只报告真正发布到宿主机的映射；expose 不算
+  p="$(docker port "movo-$s-1" 2>/dev/null || true)"
   [[ -n "$p" ]] && echo "LEAK: $s -> $p"
 done
 echo "(以上无输出即正确)"
+
+echo
+echo "===== 3b. 宿主机实际监听"
+ss -lntp | awk 'NR==1 || /:(3000|3100)\b/'
 
 echo
 echo "===== 4. 网络隔离"
