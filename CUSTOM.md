@@ -118,6 +118,13 @@ Compose 一旦收到 `-f`，就不再自动加载 `docker-compose.override.yml`�
 | 初始化状态 | `ready:false`，6 项部署检测全部 `ok:true` |
 | 密钥 | 已导出 `/data/movo/backup/secrets/runtime.env`（600，带 sha256） |
 
+### 2026-12-13 初始化完成
+
+- 组织：`测试企业`；初始化时间 `2026-12-13T15:52+08:00`
+- `ready=true`、`completed=true`，6 项部署检测全部通过
+- 对话模型 `qwen3-8b`、向量模型 `bge-m3`，均经 VM1 LiteLLM
+- 初始化后备份：`/data/movo/backup/post-init-20261213T155406`，`sha256sum -c` 通过
+
 ### 初始化入口与前置条件
 
 - 初始化向导：`http://192.168.111.122:3000/admin/setup`
