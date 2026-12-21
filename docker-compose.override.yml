@@ -36,6 +36,15 @@ services:
       PROMETHEUS_MONITORING_ENABLED: "true"
       PROMETHEUS_MONITORING_PORT: "2112"
 
+  neo4j:
+    logging: *default-logging
+    # 图谱库：限制内存，避免挤占 16 GiB 主机（堆 512m + pagecache 256m）
+    mem_limit: 1536m
+    environment:
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+
   dsh-runtime-host:
     logging: *default-logging
     mem_limit: 2g
@@ -104,6 +113,11 @@ volumes:
       type: none
       o: bind
       device: ${MOVO_DATA_ROOT:-/data/movo}/volumes/weaviate-data
+  neo4j-data:
+    driver_opts:
+      type: none
+      o: bind
+      device: ${MOVO_DATA_ROOT:-/data/movo}/volumes/neo4j-data
   dsh-runtime-data:
     driver_opts:
       type: none

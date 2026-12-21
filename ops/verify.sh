@@ -16,7 +16,7 @@ docker compose -p movo ps --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}'
 
 echo
 echo "===== 3. 未发布的端口（应为空）"
-for s in mongo redis weaviate chat-api admin-api document-api document-worker dsh-runtime-host sandbox-manager; do
+for s in mongo redis weaviate neo4j chat-api admin-api document-api document-worker dsh-runtime-host sandbox-manager; do
   # docker port 只报告真正发布到宿主机的映射；expose 不算
   p="$(docker port "movo-$s-1" 2>/dev/null || true)"
   [[ -n "$p" ]] && echo "LEAK: $s -> $p"
@@ -33,7 +33,7 @@ docker network inspect movo_backend --format 'backend internal={{.Internal}} 成
 
 echo
 echo "===== 5. 卷落盘位置"
-for v in mongo-data redis-data weaviate-data dsh-runtime-data askai-storage knowledge-storage sandbox-workspaces offline-packages admin-static deployment-secrets; do
+for v in mongo-data redis-data weaviate-data neo4j-data dsh-runtime-data askai-storage knowledge-storage sandbox-workspaces offline-packages admin-static deployment-secrets; do
   printf '%-22s %s\n' "$v" "$(docker volume inspect "movo_$v" --format '{{index .Options "device"}}' 2>/dev/null || echo '(不存在)')"
 done
 

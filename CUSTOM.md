@@ -13,8 +13,8 @@
 | 项 | 值 |
 |---|---|
 | 官方仓库 | `https://github.com/himovo/movo` |
-| 部署版本 | **v0.2.10**（2026-12-04 发布） |
-| 分支 | `custom/main`，基于 tag `v0.2.10` |
+| 部署版本 | **v0.3.0**（2026-12-18 发布；GHCR 镜像标签为 `v3.0.0`） |
+| 分支 | `custom/main`，基于 tag `v0.3.0`（2026-12-21 升级） |
 | 主机 | VM2 `movo` · 192.168.111.122 · Ubuntu 24.04.4 · 8 vCPU / 16 GiB |
 | 数据盘 | `/dev/sdb` 500 GiB XFS → `/data`（UUID `d71061c5-0f16-47a5-b103-59d4d1fcb99c`） |
 | Compose 项目名 | `movo`（官方 `name:`；沙箱管理器依赖这个值拼容器名） |
@@ -23,7 +23,7 @@
 
 | # | 差异 | 官方默认 | 本部署 | 原因 |
 |---|---|---|---|---|
-| 1 | 版本 | `latest` | `v0.2.10` | 生产必须可回滚；`latest` 升级不可控 |
+| 1 | 版本 | `latest` | `v0.3.0`（镜像 tag `v3.0.0`） | 生产必须可回滚；`latest` 升级不可控 |
 | 2 | 数据位置 | named volume（在 `/var/lib/docker`） | bind 到 `/data/movo/volumes/*` | 迁移 = rsync 一个目录，不碰 Docker 存储 |
 | 3 | 端口绑定 | `0.0.0.0:3000` / `0.0.0.0:3100` | `192.168.111.122:3000` / `:3100` | 以后加公网网卡不会裸奔 |
 | 4 | 内存上限 | 无 | worker 4G、runtime 2G、chat 2G、mongo 1.5G、weaviate 1.5G、其余 ≤1G | 16 GiB 上跑 12+ 容器，防单点拖垮整机 |
@@ -32,6 +32,8 @@
 | 7 | 沙箱并发 | 2 / 8 排队 / 10 常驻 | 1 / 4 / 6 | 16 GiB 内存 + 文档解析同时跑 |
 | 8 | 依赖源 | 官方源 | 阿里云 pip / npmmirror / 阿里云 apt | 沙箱内 Skill 装依赖的国内加速 |
 | 9 | `ALLOWED_ORIGINS` | `http://localhost:3000` | `PUBLIC_BASE_URL` | 员工从内网 IP 访问 |
+| 10 | Neo4j 内存 | 无上限 | `mem_limit 1536m`；JVM 堆 256m–512m、pagecache 256m | 16 GiB 主机多服务共享，防 Neo4j 默认吃满内存 |
+| 11 | Neo4j 数据卷 | named volume | 新增 `neo4j-data` bind 到 `/data/movo/volumes/neo4j-data` | 11 个卷统一落 `/data`，整目录可迁移/备份 |
 
 ## 关键操作约定：不要用 `./movo` 做生命周期操作
 
@@ -93,6 +95,11 @@ Compose 一旦收到 `-f`，就不再自动加载 `docker-compose.override.yml`�
 5. `docker compose -p movo pull && docker compose -p movo up -d`；
 6. 按“验收”一节逐项取证；
 7. 在 `CUSTOM.md` 记录版本与变更，提交。
+
+> ⚠ 镜像标签注意（v0.3.0 实测）：upstream release/tag 是 `v0.3.0`，但 GHCR 实际发布的镜像标签是
+> **`v3.0.0`**（没有 `v0.3.0` tag），所以 `.env` 要写 `MOVO_VERSION=v3.0.0`。
+> 另外 `sandbox-script` 服务属于 `sandbox-image` profile，`docker compose pull` 不会拉它，
+> 需手工 `docker pull ghcr.io/himovo/movo-sandbox-script:v3.0.0`。
 
 ## 迁移到生产
 
@@ -172,7 +179,21 @@ OpenAI 兼容端点。本部署的约定是接 VM1 的 LiteLLM，不在 VM2 重�
 
 ## 无 root 部署
 
-- 数据根目录由 `.env` 的 `MOVO_DATA_ROOT` 控制（默认 `/data/movo`），10 个卷的 `device` 都引用它
+- 数据根目录由 `.env` 的 `MOVO_DATA_ROOT` 控制（默认 `/data/movo`），11 个卷（v0.3.0 起新增 `neo4j-data`）的 `device` 都引用它
 - 无 root 环境改成用户可写目录即可，例如 `MOVO_DATA_ROOT=/home/movo/data`
 - `ops/` 下的脚本不再强制 root；只要当前用户能访问 Docker 且对数据目录可写
 - 完整方案（docker 组 / rootless / k8s）见 `docs/VM2-MOVO-无root迁移说明.md`
+
+
+### 2026-12-21 升级 v0.3.0（镜像标签 v3.0.0）
+
+| 项 | 结果 |
+|---|---|
+| 来源 | upstream tag `v0.3.0`（2026-12-18 发布，commit 305ec75），已 merge 到 `custom/main` |
+| 镜像 | 10 个应用镜像全部 `ghcr.io/himovo/movo-*:v3.0.0`（gateway/sandbox-egress 源码未变，复用旧 digest）；基础设施不变：mongo 6.0.20 / redis 7.4.2 / weaviate 1.25.7；**新增 neo4j 5.26.33-community**、`sandbox-script` 镜像（`sandbox-image` profile，不常驻） |
+| 备份 | `/data/movo/backup/pre-v0.3.0-20261221`（volumes.tar.gz 97 MB + env.backup + override + SHA256SUMS） |
+| 新卷/新密钥 | `neo4j-data` → `/data/movo/volumes/neo4j-data`（自动 chown 7474）；bootstrap 自动在 `runtime.env` 追加 3 个 Neo4j 密码（17 行）并生成 `neo4j-auth`（0444） |
+| 容器 | 15 个运行容器全部 healthy（含 neo4j）；bootstrap Exited(0)；`document-worker` v0.3.0 起带健康检查 |
+| 数据 | 108 个组织 Skill 全部保留且 enabled；组织「测试企业」/用户/模型/知识库正常；`setup/status` ready=true 6 项 ok |
+| 端口 | 宿主仍仅 `192.168.111.122:3000/3100`；neo4j 的 7473/7474/7687 仅 expose 未发布 |
+| 验收 | `ops/verify.sh` 通过（监听/健康/网络/卷/就绪/密钥）；`git merge` 唯一冲突 `.gitignore` 已解 |
