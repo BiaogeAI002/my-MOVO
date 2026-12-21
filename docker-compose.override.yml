@@ -32,6 +32,9 @@ services:
   weaviate:
     logging: *default-logging
     mem_limit: 1536m
+    environment:
+      PROMETHEUS_MONITORING_ENABLED: "true"
+      PROMETHEUS_MONITORING_PORT: "2112"
 
   dsh-runtime-host:
     logging: *default-logging
